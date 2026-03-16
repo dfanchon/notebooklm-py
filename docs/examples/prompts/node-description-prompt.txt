@@ -1,0 +1,3 @@
+Discuss this mind map node in the broader context of the notebook.
+Node name: __NODE_NAME__
+Node path: __NODE_PATH__
