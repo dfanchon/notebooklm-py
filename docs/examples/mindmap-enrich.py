@@ -38,6 +38,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -384,12 +385,36 @@ async def step_3_get_mind_map_json(
     return StepResult(True, "mind map JSON loaded"), mind_map_json
 
 
+def _build_source_url_map(sources: list[Any]) -> dict[str, str]:
+    """Build a title→url lookup dict from source list (skips sources without URLs)."""
+    return {src.title: src.url for src in sources if src.title and src.url}
+
+
+_SOURCE_REF_RE = re.compile(r"^(\[S\d+\] - )(.+)$", re.MULTILINE)
+
+
+def _replace_source_refs(description: str, source_url_map: dict[str, str]) -> str:
+    """Replace '[Sx] - Title' lines with '[Sx] - [Title](url)' where a URL is known."""
+    if not source_url_map:
+        return description
+
+    def replacer(m: re.Match) -> str:
+        prefix, title = m.group(1), m.group(2).strip()
+        url = source_url_map.get(title)
+        if url:
+            return f"{prefix}[{title}]({url})"
+        return m.group(0)
+
+    return _SOURCE_REF_RE.sub(replacer, description)
+
+
 async def step_4_enrich_nodes(
     client: NotebookLMClient,
     notebook_id: str,
     mind_map: dict[str, Any],
     prompt_template: str,
     max_nodes: int | None = None,
+    source_url_map: dict[str, str] | None = None,
 ) -> StepResult:
     """Generate description for each node and enrich JSON in-place."""
     log_step_start(4, "Enrich each node with generated description")
@@ -417,6 +442,8 @@ async def step_4_enrich_nodes(
             description = answer.answer.strip()
             if not description:
                 raise ValueError("Empty description returned.")
+            if source_url_map:
+                description = _replace_source_refs(description, source_url_map)
             node["description"] = description
             success += 1
             log_ok(f"[{idx}/{len(node_items)}] Enriched: {node_name}")
@@ -512,6 +539,18 @@ async def run(
             else:
                 log_ok(r0.details)
 
+        # Fetch sources once for URL enrichment
+        source_url_map: dict[str, str] = {}
+        try:
+            sources = await client.sources.list(notebook_id)
+            source_url_map = _build_source_url_map(sources)
+            log_ok(
+                f"Fetched {len(sources)} source(s); "
+                f"{len(source_url_map)} have URLs for link enrichment."
+            )
+        except Exception as exc:
+            log_warn(f"Could not fetch sources for URL enrichment; source refs will be plain text. Error: {exc}")
+
         # Step 1
         r1 = await step_1_clean_artifacts(client, notebook_id)
         if not r1.ok:
@@ -538,6 +577,7 @@ async def run(
             mind_map,
             prompt_template,
             max_nodes=max_nodes,
+            source_url_map=source_url_map,
         )
         if not r4.ok:
             log_warn(f"Step 4 completed with issues: {r4.details}")
