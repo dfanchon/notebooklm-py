@@ -102,10 +102,11 @@ class SourcesAPI:
                 src_id = src[0][0] if isinstance(src[0], list) else src[0]
                 title = src[1] if len(src) > 1 else None
 
-                # Extract URL if present (at src[2][7])
+                # Extract URL if present (at src[2][5][0])
+                # The URL info list is at index 5: [url, video_id, channel_name]
                 url = None
-                if len(src) > 2 and isinstance(src[2], list) and len(src[2]) > 7:
-                    url_list = src[2][7]
+                if len(src) > 2 and isinstance(src[2], list) and len(src[2]) > 5:
+                    url_list = src[2][5]
                     if isinstance(url_list, list) and len(url_list) > 0:
                         url = url_list[0]
 
@@ -715,10 +716,11 @@ class SourcesAPI:
                     if len(result[0][2]) > 4:
                         source_type = result[0][2][4]
 
-                    # URL at result[0][2][7][0]
-                    if len(result[0][2]) > 7 and isinstance(result[0][2][7], list):
-                        if len(result[0][2][7]) > 0:
-                            url = result[0][2][7][0]
+                    # URL at result[0][2][5][0]
+                    # The URL info list is at index 5: [url, video_id, channel_name]
+                    if len(result[0][2]) > 5 and isinstance(result[0][2][5], list):
+                        if len(result[0][2][5]) > 0:
+                            url = result[0][2][5][0]
 
             # Content blocks at result[3][0]
             # Each block may be nested arrays with text strings

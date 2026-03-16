@@ -390,7 +390,7 @@ def _build_source_url_map(sources: list[Any]) -> dict[str, str]:
     return {src.title: src.url for src in sources if src.title and src.url}
 
 
-_SOURCE_REF_RE = re.compile(r"^(\[S\d+\] - )(.+)$", re.MULTILINE)
+_SOURCE_REF_RE = re.compile(r"^(\[S?\d+\] - )(.+)$", re.MULTILINE)
 
 
 def _replace_source_refs(description: str, source_url_map: dict[str, str]) -> str:
